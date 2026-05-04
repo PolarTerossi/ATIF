@@ -2,8 +2,15 @@ import os
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+from scipy.stats import linregress
+
+# ==========================
+# IMPORTAÇÕES CUSTOMIZADAS
+# ==========================
 from plots.heatmap import plot_navigation_heatmap
 from plots.polar_map import plot_polar_map  
+from data.data_loader import load_arctic_data
+from config.config import DATA_ICE_FOLDER # Necessário para carregar os dados de gelo
 
 # ==========================
 # CONFIGURAÇÕES
@@ -14,9 +21,9 @@ OUTPUT_DIR = "outputs/plots"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # ==========================
-# LOAD DATA
+# LOAD DATA (TRÁFEGO)
 # ==========================
-print("Carregando dados validados...")
+print("Carregando dados de tráfego validados...")
 df = pd.read_csv(DATA_FILE)
 
 # ==========================
@@ -62,7 +69,7 @@ plot_polar_map(
 )
 
 # ==========================
-# PLOT 4 — NOVO: EVOLUÇÃO DA ÁREA REAL (Série Temporal)
+# PLOT 4 — EVOLUÇÃO DA ÁREA REAL (Série Temporal)
 # ==========================
 print("Gerando Gráfico de Evolução da Área Real...")
 plt.figure(figsize=(12, 6))
@@ -79,5 +86,73 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUTPUT_DIR, "evolucao_area_real.png"), dpi=300)
 plt.close()
 
+# ==========================
+# PLOT 5 — CORRELAÇÃO: DEGELO VS ATIVIDADE (TODOS OS MESES)
+# ==========================
+print("Gerando Gráfico de Correlação (Sea Ice vs Traffic)...")
+
+# Carrega os dados de gelo usando o caminho do config
+df_ice = load_arctic_data(DATA_ICE_FOLDER)
+
+# Cria uma cópia do dataframe de tráfego para não alterar os dados originais
+df_traffic_corr = df.copy()
+
+# Garante os tipos de dados corretos
+df_traffic_corr["year"] = df_traffic_corr["year"].astype(int)
+df_traffic_corr["month"] = df_traffic_corr["month"].astype(int)
+
+df_ice["year"] = df_ice["year"].astype(int)
+df_ice["month"] = df_ice["month"].astype(int)
+
+# Filtra o ano de 2011 em ambos
+df_traffic_corr = df_traffic_corr[df_traffic_corr["year"] != 2011]
+df_ice = df_ice[df_ice["year"] != 2011]
+
+# Realiza o Merge
+df_merged = pd.merge(
+    df_traffic_corr,
+    df_ice,
+    on=["year", "month"],
+    how="inner"
+)
+
+print(f"Registros usados na correlação: {len(df_merged)}")
+
+# Estatísticas
+x = df_merged["extent"]
+y = df_merged["real_volume"]
+
+slope, intercept, r, p, _ = linregress(x, y)
+r2 = r ** 2
+
+p_text = "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
+
+# Plotagem da Correlação
+sns.set_theme(style="whitegrid")
+plt.figure(figsize=(10, 6))
+
+sns.regplot(
+    x=x,
+    y=y,
+    scatter_kws={"alpha": 0.6},
+    line_kws={"color": "red", "linewidth": 2},
+)
+
+title = "Correlation: Sea Ice Retreat vs. Maritime Activity (2012–2024)"
+subtitle = f"Pearson r = {r:.2f} | R² = {r2:.2f} | {p_text}"
+plt.title(f"{title}\n{subtitle}", fontsize=14)
+plt.xlabel("Sea Ice Extent (Million km²)")
+plt.ylabel("Real Traffic Index")
+
+plt.tight_layout()
+corr_output_path = os.path.join(OUTPUT_DIR, "correlation_all_months.png")
+plt.savefig(corr_output_path, dpi=300)
+plt.close()
+
+print(f"✔ Correlação salva: {corr_output_path}")
+
+# ==========================
+# FINALIZAÇÃO
+# ==========================
 print("\n✅ PROCESSAMENTO COMPLETO!")
 print(f"Arquivos salvos em: {os.path.abspath(OUTPUT_DIR)}")

@@ -27,12 +27,18 @@ def plot_navigation_heatmap(df, output_path, show=False):
     # -------------------------
     plt.figure(figsize=(10, 6))
 
-    sns.heatmap(
+    # Salvamos o retorno do heatmap na variável 'ax' para acessar a barra de cores depois
+    ax = sns.heatmap(
         pivot,
         cmap="YlOrRd",       
         linewidths=0.3,
-        linecolor="black"
+        linecolor="black",
+        # Parâmetro adicionado para a legenda da barra de cores
+        cbar_kws={'label': 'Traffic Index (monthly vessel density, hrs per km²)'} 
     )
+
+    # Deixa a fonte da legenda da barra de cores em negrito (igual à sua imagem)
+    ax.figure.axes[-1].yaxis.label.set_weight('bold')
 
     plt.title("Arctic Navigation Intensity Heatmap (2012–2024)")
     plt.xlabel("Month")
